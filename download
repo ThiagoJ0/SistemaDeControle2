@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+.pio/
+.vscode/
+.DS_Store
+# gerados pelos scripts
+dados/etapa*.json
+dados/ideal_degrau.csv
+dados/placa_livre.csv
+dados/teste_pc_*.csv

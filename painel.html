@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G6: controle digital com STM32</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --azul:#1b64be; --laranja:#d9561a; --verde:#0a7f5f; --vermelho:#c22f30;
+  --tinta:#191919; --cinza:#5c6066; --linha:#dfe2e6; --fundo:#f3f5f7; }
+* { box-sizing:border-box; margin:0 }
+body { font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--tinta);
+  background:var(--fundo); font-variant-numeric:tabular-nums }
+main { max-width:1440px; margin:auto; padding:14px 20px; display:grid; gap:12px;
+  grid-template-columns:minmax(0,1fr) 316px }
+header { grid-column:1/-1; display:flex; align-items:center; gap:16px; flex-wrap:wrap }
+h1 { font-size:20px } h2 { font-size:15px; margin-bottom:8px }
+header p { color:var(--cinza) }
+#tempo { margin-left:auto } #tempo b { color:var(--tinta) }
+#tempo .ok { color:var(--verde) } #tempo .ruim { color:var(--vermelho) }
+#placa { margin-left:12px; display:flex; align-items:center; gap:8px; font-weight:600 }
+#placa i { width:12px; height:12px; border-radius:50%; background:var(--vermelho) }
+#placa.on i { background:var(--azul) }
+#placa.ativa i { background:var(--azul); animation:pisca .24s steps(2) infinite }
+@keyframes pisca { to { opacity:.15 } }
+@media (prefers-reduced-motion:reduce) { #placa.ativa i { animation:none } }
+section { background:#fff; border:1px solid var(--linha); border-radius:8px; padding:12px 14px }
+#malha { grid-column:1/-1; display:flex; align-items:center; gap:10px }
+.bloco { border:2px solid var(--linha); border-radius:6px; padding:5px 14px; text-align:center; line-height:1.25 }
+.bloco small { display:block; color:var(--cinza); font-size:13px }
+.bloco.stm { border-color:var(--laranja) } .bloco.py { border-color:var(--azul) }
+.seta { flex:1; text-align:center; border-bottom:2px solid #9aa0a8; position:relative;
+  padding-bottom:3px; white-space:nowrap; align-self:center; margin-top:-22px }
+.seta::after { content:""; position:absolute; right:-1px; bottom:-6px;
+  border:5px solid transparent; border-left:8px solid #9aa0a8; border-right:0 }
+.seta b { font-size:18px }
+#graficos { display:grid; gap:6px; align-content:start }
+.topo { display:flex; align-items:baseline; gap:18px } .topo h2 { margin:0 }
+.leg::before { content:""; display:inline-block; width:22px; margin-right:6px;
+  vertical-align:middle; border-top:3px solid var(--azul) }
+.leg.r::before { border-top:2px dashed var(--cinza) }
+.leg.p::before { border-top:12px solid #fde3cf }
+svg { width:100%; display:block }
+svg text { font-size:13px; fill:var(--cinza) }
+.grade { stroke:#e6e8eb; fill:none } .pert { fill:#fde3cf }
+.ref,.saida,.ctrl { fill:none; stroke-width:2.6; stroke-linejoin:round }
+.ref { stroke:var(--cinza); stroke-width:1.8; stroke-dasharray:7 5 }
+.saida { stroke:var(--azul) } .ctrl { stroke:var(--laranja) }
+aside { display:grid; gap:12px; align-content:start }
+button,select { font:inherit; border:1px solid #b9bfc7; background:#fff; color:inherit;
+  border-radius:6px; padding:7px 10px; cursor:pointer }
+button:hover:enabled { background:#eef3fa; border-color:var(--azul) }
+@keyframes toque { 0% { box-shadow:0 0 0 0 #e0a100 } 25% { box-shadow:0 0 0 7px #f2b705 } 100% { box-shadow:0 0 0 12px #f2b70500 } }
+.toque { animation:toque .9s ease-out; border-radius:6px }
+button:disabled,input:disabled { opacity:.45; cursor:default }
+button.sel { background:var(--azul); border-color:var(--azul); color:#fff; font-weight:600 }
+button.roda:disabled { opacity:1 }
+button.sel:hover:enabled { background:#164f97 }
+#parar:enabled { border-color:var(--vermelho); color:var(--vermelho); font-weight:600 }
+:focus-visible { outline:3px solid #8db8ee; outline-offset:1px }
+.linha { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; margin-top:6px }
+input[type=range] { width:100%; margin-top:8px; accent-color:var(--azul) }
+.valor { float:right; font-size:18px; line-height:1.1 }
+dl { display:grid; grid-template-columns:1fr auto; gap:3px 10px } dd { font-weight:600; text-align:right }
+.ok { color:var(--verde) } .ruim { color:var(--vermelho) }
+.nota { color:var(--cinza); font-size:13px } #aviso { min-height:20px; margin-top:8px; font-size:13px }
+label.op { display:flex; gap:6px; align-items:center; margin-left:auto; color:var(--cinza); font-size:14px }
+@media (min-width:901px) and (min-height:850px) { body { display:grid; align-items:center; min-height:100vh } main { width:100% } }
+@media (max-width:900px) { main { grid-template-columns:1fr } #malha { flex-direction:column }
+  .seta { margin:0; width:60% } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Controle digital com STM32F411</h1>
+  <p>Grupo G6: Maic, Rogerio e Thiago</p>
+  <p id="tempo">Período <b id="t_p">–</b> &nbsp; Folga mínima <b id="t_f">–</b> &nbsp; Atrasadas / perdidas <b id="t_e">–</b></p>
+  <div id="placa" role="status"><i></i><span>Conectando ao painel...</span></div>
+</header>
+
+<section id="malha" aria-label="Malha de controle">
+  <div class="seta">referência r = <b id="v_r">–</b></div>
+  <div class="bloco stm"><b>Placa STM32</b><small>calcula o controle D(z)</small></div>
+  <div class="seta">controle u = <b id="v_u">–</b></div>
+  <div class="bloco"><b>+ <span id="v_d">0</span></b><small>perturbação</small></div>
+  <div class="seta">&nbsp;</div>
+  <div class="bloco py"><b>Planta em Python</b><small>1 / [s(s+1)(s+10)]</small></div>
+  <div class="seta">saída y = <b id="v_y">–</b></div>
+  <div class="nota">y volta à placa<br>a cada 10 ms</div>
+</section>
+
+<section id="graficos">
+  <div class="topo"><h2>Saída</h2><span class="leg">y[k]</span><span class="leg r">r[k]</span>
+    <span class="leg p">perturbação ligada</span>
+    <label class="op">Janela <select id="janela"><option value="5">5 s</option>
+      <option value="10" selected>10 s</option><option value="20">20 s</option></select></label></div>
+  <div id="svg_y"></div>
+  <div class="topo"><h2>Controle u[k], calculado na placa</h2>
+    <label class="op"><input type="checkbox" id="ampliar"> Ampliar perto de zero (±40)</label></div>
+  <div id="svg_u"></div>
+</section>
+
+<aside>
+  <section>
+    <h2>Ensaio</h2>
+    <div class="linha"><button data-ensaio="livre" id="livre">Modo livre</button><button id="parar">Parar</button></div>
+    <div class="linha"><button data-ensaio="degrau" id="degrau">Degrau (3 s)</button>
+      <button data-ensaio="completo" id="completo">Completo (15 s)</button></div>
+    <p id="aviso" role="status"></p>
+  </section>
+  <section>
+    <h2>Referência <span class="valor" id="c_r">1,00</span></h2>
+    <div class="linha" id="botoes_r"><button data-r="0.5" id="r0.5">0,5</button><button data-r="1" id="r1">1</button>
+      <button data-r="1.5" id="r1.5">1,5</button><button data-r="2" id="r2">2</button></div>
+    <input type="range" id="r" min="0" max="3" step="0.05" value="1" aria-label="Referência">
+  </section>
+  <section>
+    <h2>Perturbação <span class="valor" id="c_d">10</span></h2>
+    <input type="range" id="d" min="-30" max="30" step="5" value="10" aria-label="Valor da perturbação">
+    <div class="linha"><button id="pert">Ligar perturbação</button></div>
+    <p class="nota" style="margin-top:8px">Teclas: ↑ ↓ referência, P perturbação</p>
+  </section>
+  <section>
+    <h2>Último degrau <span id="m_de" class="nota"></span></h2>
+    <dl><dt>Sobressinal (&lt; 5%)</dt><dd id="m_s">–</dd>
+      <dt>Acomodação (≤ 1 s)</dt><dd id="m_a">–</dd><dt>Subida</dt><dd id="m_t">–</dd></dl>
+  </section>
+</aside>
+</main>
+
+<script>
+// Esta página só exibe o que painel.py envia e devolve os comandos.
+const $ = id => document.getElementById(id);
+const num = (v, casas) => v.toFixed(casas).replace(/^-(0,?0*|0\.0*)$/, "$1").replace("-", "−").replace(".", ",");
+let atual = null, livre = false, arrastando = false, toques = null;
+
+const enviar = c => fetch("/comando", { method: "POST", body: JSON.stringify(c),
+  headers: { "Content-Type": "application/json" } }).catch(() => {});
+
+function ligar() {
+  const fonte = new EventSource("/eventos");
+  fonte.onmessage = e => mostrar(JSON.parse(e.data));
+  fonte.onerror = () => {
+    $("placa").className = "";
+    $("placa").lastChild.textContent = "Painel desligado: rode painel.py";
+  };
+}
+
+// destaca o botão usado, mesmo que o comando venha de outra janela
+function piscar(b) {
+  if (!b) return;
+  b.classList.remove("toque"); void b.offsetWidth; b.classList.add("toque");
+}
+
+function mostrar(q) {
+  $("svg_y").innerHTML = q.svg_y;
+  $("svg_u").innerHTML = q.svg_u;
+  if (document.activeElement !== $("janela")) $("janela").value = q.janela;
+  $("ampliar").checked = q.ampliar;
+  if (toques !== null && q.n !== toques) piscar($(q.toque));
+  toques = q.n;
+  atual = q.atual; livre = q.ensaio === "livre";
+
+  $("placa").className = q.ensaio ? "ativa" : q.placa ? "on" : "";
+  $("placa").lastChild.textContent = q.ensaio ? "Placa controlando a planta"
+    : q.placa ? "Placa conectada" : "Placa desconectada";
+  document.querySelectorAll("[data-ensaio]").forEach(b => {
+    b.disabled = !!q.ensaio || !q.placa;
+    b.classList.toggle("roda", b.dataset.ensaio === q.ensaio);
+    b.classList.toggle("sel", q.ensaio ? b.dataset.ensaio === q.ensaio : b.dataset.ensaio === "livre");
+  });
+  $("parar").disabled = !q.ensaio;
+  document.querySelectorAll("[data-r]").forEach(b => b.disabled = !livre);
+  $("r").disabled = $("pert").disabled = !livre;
+  $("aviso").textContent = q.aviso;
+  $("aviso").className = q.ok ? "ok" : "ruim";
+
+  if (atual) {
+    $("v_r").textContent = num(atual.r, 2); $("v_y").textContent = num(atual.y, 3);
+    $("v_u").textContent = num(atual.u, 1); $("v_d").textContent = num(atual.d, 0);
+    if (!arrastando) { $("r").value = atual.r; $("c_r").textContent = num(atual.r, 2); }
+    $("t_p").textContent = num(atual.dt / 1000, 3) + " ms";
+  }
+  const lig = livre && atual && atual.d !== 0;
+  $("pert").textContent = lig ? "Desligar perturbação" : "Ligar perturbação";
+  $("pert").classList.toggle("sel", lig);
+  $("t_f").textContent = q.minima ? num(q.minima / 1000, 2) + " ms" : "–";
+  $("t_e").textContent = atual ? `${q.atrasadas} / ${q.perdidos}` : "–";
+  $("t_e").className = !atual ? "" : q.atrasadas + q.perdidos ? "ruim" : "ok";
+
+  const m = q.medida, pos = (id, v, txt, bom) => {
+    $(id).textContent = v == null ? "–" : txt; $(id).className = v == null || bom == null ? "" : bom ? "ok" : "ruim"; };
+  $("m_de").textContent = m ? `${num(m.de, 2)} → ${num(m.para, 2)}` : q.medindo ? "medindo..."
+    : q.ensaio && atual ? "sem medida: r mudou antes de a saída acomodar" : "";
+  pos("m_s", m?.sobressinal, m && num(m.sobressinal, 2) + "%", m && m.sobressinal < 5);
+  pos("m_a", m?.tacom, m?.tacom != null && num(m.tacom, 2) + " s", m && m.tacom <= 1);
+  pos("m_t", m?.tsubida, m?.tsubida != null && num(m.tsubida, 3) + " s", null);
+}
+
+const perturbar = () => livre && atual && enviar({ d: atual.d ? 0 : +$("d").value, botao: "pert" });
+document.querySelectorAll("[data-ensaio]").forEach(b =>
+  b.onclick = () => enviar({ acao: "iniciar", ensaio: b.dataset.ensaio, botao: b.id }));
+document.querySelectorAll("[data-r]").forEach(b => b.onclick = () => enviar({ r: +b.dataset.r, botao: b.id }));
+$("parar").onclick = () => enviar({ acao: "parar", botao: "parar" });
+$("pert").onclick = perturbar;
+$("r").oninput = () => { arrastando = true; $("c_r").textContent = num(+$("r").value, 2); };
+$("r").onchange = () => { enviar({ r: +$("r").value }); setTimeout(() => arrastando = false, 300); };
+$("d").oninput = () => $("c_d").textContent = num(+$("d").value, 0);
+$("d").onchange = () => { if (livre && atual?.d) enviar({ d: +$("d").value }); };
+$("janela").onchange = () => { enviar({ janela: +$("janela").value, botao: "janela" }); $("janela").blur(); };
+$("ampliar").onchange = () => enviar({ ampliar: $("ampliar").checked, botao: "ampliar" });
+addEventListener("keydown", e => {
+  if (!livre || !atual || e.repeat || e.metaKey || e.ctrlKey || e.target.matches("select,input[type=range]")) return;
+  const passo = { ArrowUp: 0.25, ArrowDown: -0.25 }[e.key];
+  if (passo) { e.preventDefault(); enviar({ r: Math.round((atual.r + passo) * 100) / 100 }); }
+  if (e.key.toLowerCase() === "p") perturbar();
+});
+ligar();
+</script>
+</body>
+</html>
