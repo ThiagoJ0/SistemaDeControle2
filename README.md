@@ -5,8 +5,9 @@ Trabalho final de Sistemas de Controle II, UNIVASF, 2026.
 
 O controlador digital roda na placa STM32F411. A planta `1 / [s(s+1)(s+10)]` é simulada em Python, e os dois trocam dados pela USB a cada 10 ms.
 
-- [Vídeo da apresentação](video/G6_video.mp4)
-- [Relatório técnico](Relatorio_G6.pdf)
+**[Relatório técnico (PDF)](Relatorio_G6.pdf)** | **[Vídeo da apresentação (2min29)](video/G6_video.mp4)**
+
+[![Painel durante o ensaio completo; clique para abrir o vídeo](figuras/capa_video.jpg)](video/G6_video.mp4)
 
 ## Resultado
 
@@ -34,21 +35,23 @@ Nenhuma amostra atrasada ou perdida nos dois ensaios.
 │   └── comum.py               parâmetros, simulação e métricas
 ├── firmware/                  controlador do STM32 (PlatformIO)
 ├── dados/                     ensaios feitos com a placa
-└── figuras/                   gráficos gerados pelos scripts
+└── figuras/                   gráficos gerados pelos scripts e capa do vídeo
 ```
 
 ## Como rodar
 
-Requer Python 3.10 ou mais novo. Dentro da pasta `python`:
+Requer Python 3.10 ou mais novo.
 
 ```
+git clone https://github.com/ThiagoJ0/SistemaDeControle2.git
+cd SistemaDeControle2/python
 python -m pip install -r requirements.txt
 python etapa1_projeto.py
 python etapa2_simulacao.py
 python etapa3_comparar.py
 ```
 
-Com a placa WeAct Black Pill STM32F411CEU6 ligada pelo USB-C e um ST-LINK para gravar:
+Com a placa WeAct Black Pill STM32F411CEU6 ligada pelo USB-C e um ST-LINK para gravar, ainda na pasta `python`:
 
 ```
 python -m pip install platformio
